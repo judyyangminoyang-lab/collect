@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Collection Pro | 頂級個人收藏管理系統</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+        
+        :root {
+            --brand: #6366f1;
+            --brand-dark: #4338ca;
+            --accent: #f43f5e;
+        }
+
+        body { 
+            font-family: 'Plus Jakarta Sans', 'Noto Sans TC', sans-serif;
+            background: #fdfdff;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.08) 0px, transparent 45%),
+                radial-gradient(at 100% 100%, rgba(244, 63, 94, 0.05) 0px, transparent 45%);
+            color: #1e293b;
+            min-height: 100vh;
+        }
+
+        .glass { 
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(12px); 
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+        }
+
+        .card-hover {
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .card-hover:hover {
+            transform: translateY(-4px) scale(1.005);
+            box-shadow: 0 20px 40px -12px rgba(99, 102, 241, 0.12);
+        }
+
+        .tag-pill {
+            @apply px-2 py-0.5 rounded-full text-[10px] font-bold transition-all border cursor-pointer;
+        }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #6366f1 0%, #f43f5e 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .view-content { 
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+        .view-hidden { 
+            display: none;
+            opacity: 0; 
+            transform: translateY(30px) scale(0.98); 
+        }
+
+        .list-mode-item {
+            @apply flex items-center p-5 bg-white rounded-[2rem] border border-slate-100 shadow-sm hover:shadow-xl hover:scale-[1.01] transition-all duration-300 mb-4 mx-2;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div id="auth-overlay" class="fixed inset-0 z-[100] flex items-center justify-center bg-white">
+        <div class="relative z-10 max-w-md w-full px-8 text-center">
+            <div class="inline-flex p-5 bg-indigo-600 rounded-[2.5rem] shadow-2xl mb-10"><i data-lucide="gem" class="text-white w-12 h-12"></i></div>
+            <h1 class="text-4xl font-black text-slate-900 mb-4 tracking-tight">Collection <span class="gradient-text">Pro</span></h1>
+            <div class="space-y-4">
+                <button id="google-login-btn" class="w-full py-4 glass border border-slate-200 rounded-3xl font-bold flex items-center justify-center gap-2"><i data-lucide="log-in" class="w-5 h-5"></i>Google 帳號登入</button>
+                <button id="anon-login-btn" class="w-full py-4 bg-slate-900 text-white rounded-3xl font-bold flex items-center justify-center gap-2"><i data-lucide="user-plus" class="w-5 h-5"></i>匿名快速進入</button>
+            </div>
+        </div>
+    </div>
+
+    <nav class="sticky top-0 z-40 w-full px-6 py-4 glass border-b border-white shadow-sm">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-4">
+                <div class="p-2 bg-indigo-600 rounded-xl"><i data-lucide="database" class="text-white w-5 h-5"></i></div>
+                <h1 class="text-xl font-extrabold tracking-tighter">Collection<span class="gradient-text">Pro</span></h1>
+            </div>
+            <div id="user-info" class="hidden flex items-center gap-6">
+                <div class="flex items-center gap-3 px-3 py-1.5 bg-slate-50 rounded-2xl border border-slate-100">
+                    <img id="user-photo" src="" class="w-8 h-8 rounded-full">
+                    <span id="user-name" class="text-xs font-bold text-slate-600">...</span>
+                </div>
+                <button id="logout-btn" class="p-2 text-slate-400 hover:text-rose-500"><i data-lucide="log-out" class="w-5 h-5"></i></button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-6 space-y-10">
+        <section class="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div class="glass p-10 rounded-[2.5rem] relative overflow-hidden group">
+                <div class="text-indigo-500 text-lg font-black mb-4 tracking-wider flex items-center gap-2"><i data-lucide="package" class="w-5 h-5"></i>已入庫典藏</div>
+                <div class="flex items-baseline gap-2">
+                    <span id="stat-count" class="text-6xl font-black text-slate-900 tracking-tighter">0</span>
+                    <span class="text-slate-400 font-bold text-lg">件</span>
+                </div>
+            </div>
+            <div class="glass p-10 rounded-[2.5rem] relative overflow-hidden group">
+                <div class="text-rose-500 text-lg font-black mb-4 tracking-wider flex items-center gap-2"><i data-lucide="heart" class="w-5 h-5"></i>願望清單</div>
+                <div class="flex items-baseline gap-2">
+                    <span id="stat-wish-count" class="text-6xl font-black text-slate-900 tracking-tighter">0</span>
+                    <span class="text-slate-400 font-bold text-lg">項</span>
+                </div>
+            </div>
+            <div class="glass p-10 rounded-[2.5rem] md:col-span-2 bg-gradient-to-br from-slate-900 to-indigo-950 text-white border-none shadow-2xl relative overflow-hidden">
+                <div class="relative z-10">
+                    <div class="text-indigo-200 text-lg font-black mb-4 tracking-wider flex items-center gap-2"><i data-lucide="wallet" class="w-5 h-5"></i>總資產估值 (NTD)</div>
+                    <div id="stat-value" class="text-6xl font-black tracking-tighter">$0</div>
+                    <div class="mt-6 flex gap-4">
+                        <div class="bg-white/10 px-4 py-1.5 rounded-full text-[11px] font-bold">已投保</div>
+                        <div class="bg-white/10 px-4 py-1.5 rounded-full text-[11px] font-bold">即時更新</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <div class="flex flex-col md:flex-row items-center relative min-h-[64px]">
+            <div class="hidden md:block flex-1"></div>
+            
+            <div class="glass p-1.5 rounded-[2rem] flex gap-2 z-10">
+                <button onclick="switchPage('inventory')" id="nav-inventory" class="px-8 py-3 rounded-[1.5rem] text-sm font-black transition-all bg-slate-900 text-white shadow-xl flex items-center gap-2"><i data-lucide="layers" class="w-4 h-4"></i>藏品清單</button>
+                <button onclick="switchPage('analysis')" id="nav-analysis" class="px-8 py-3 rounded-[1.5rem] text-sm font-black transition-all text-slate-400 hover:bg-white flex items-center gap-2"><i data-lucide="bar-chart-3" class="w-4 h-4"></i>價值分析</button>
+            </div>
+
+            <div class="flex-1 flex justify-end mt-4 md:mt-0 w-full md:w-auto">
+                <div id="display-toggle" class="glass p-1.5 rounded-[2rem] flex gap-1">
+                    <button onclick="switchView('grid')" id="view-grid" class="p-3 rounded-[1.2rem] transition-all bg-indigo-600 text-white shadow-lg"><i data-lucide="grid" class="w-4 h-4"></i></button>
+                    <button onclick="switchView('list')" id="view-list" class="p-3 rounded-[1.2rem] transition-all text-slate-400 hover:bg-white"><i data-lucide="list" class="w-4 h-4"></i></button>
+                </div>
+            </div>
+        </div>
+
+        <div id="page-inventory" class="view-content space-y-8">
+            <section class="sticky top-24 z-30 flex flex-col md:flex-row gap-4">
+                <button onclick="openAddModal('現有收藏')" class="px-8 py-4 bg-indigo-600 text-white rounded-[2rem] font-bold flex items-center justify-center gap-3"><i data-lucide="plus-circle" class="w-5 h-5"></i>新增典藏</button>
+                <button onclick="openAddModal('願望清單')" class="px-8 py-4 glass text-slate-900 rounded-[2rem] font-bold flex items-center justify-center gap-2"><i data-lucide="sparkles" class="w-5 h-5"></i>許個願望</button>
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="absolute left-6 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400"></i>
+                    <input type="text" id="search-input" oninput="handleSearch()" placeholder="搜尋名稱、標籤或屬性..." class="w-full pl-16 pr-6 py-4 glass rounded-[2rem] outline-none font-bold">
+                </div>
+            </section>
+
+            <section class="glass rounded-[3rem] overflow-hidden pb-10">
+                <div class="p-8 border-b border-slate-50 flex flex-col md:flex-row justify-between gap-6">
+                    <div class="flex p-1 bg-slate-100 rounded-[1.5rem] self-start">
+                        <button onclick="filterStatus('all')" id="filter-all" class="px-6 py-2 rounded-[1.2rem] text-xs font-black bg-white shadow-sm text-indigo-600">全部</button>
+                        <button onclick="filterStatus('現有收藏')" id="filter-owned" class="px-6 py-2 rounded-[1.2rem] text-xs font-black text-slate-400">已入庫</button>
+                        <button onclick="filterStatus('願望清單')" id="filter-wish" class="px-6 py-2 rounded-[1.2rem] text-xs font-black text-slate-400">願望</button>
+                    </div>
+                    <div id="tag-filter-container" class="flex flex-wrap gap-2 items-center"></div>
+                </div>
+                <div id="collection-grid"></div>
+                <div id="empty-state" class="hidden text-center py-40 font-bold text-slate-300">目前沒有符合條件的收藏</div>
+            </section>
+        </div>
+
+        <div id="page-analysis" class="view-content view-hidden space-y-8">
+            <section class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div class="lg:col-span-2 glass p-10 rounded-[3rem]">
+                    <div class="flex justify-between items-center mb-10">
+                        <h3 class="text-xl font-black flex items-center gap-2"><i data-lucide="pie-chart" class="w-6 h-6 text-indigo-500"></i>價值組合分佈</h3>
+                        <div class="text-xs font-bold text-slate-400 uppercase tracking-widest">依首選標籤分類</div>
+                    </div>
+                    <div class="h-[400px] relative"><canvas id="valueChart"></canvas></div>
+                </div>
+                <div class="glass p-10 rounded-[3rem] space-y-6">
+                    <h3 class="text-lg font-black flex items-center gap-2"><i data-lucide="trending-up" class="w-5 h-5 text-indigo-500"></i>數據洞察</h3>
+                    <div class="p-6 bg-indigo-50/50 rounded-[2rem] border border-indigo-100 text-center">
+                        <div class="text-xs font-bold text-indigo-400 mb-1">平均單件價值</div>
+                        <div id="stat-avg-value" class="text-3xl font-black text-indigo-600">$0</div>
+                    </div>
+                    <div class="p-6 bg-rose-50/50 rounded-[2rem] border border-rose-100 text-center">
+                        <div class="text-xs font-bold text-rose-400 mb-1">願望達成預算</div>
+                        <div id="stat-wish-value" class="text-3xl font-black text-rose-600">$0</div>
+                    </div>
+                    <div class="p-6 bg-emerald-50/50 rounded-[2rem] border border-emerald-100 text-center">
+                        <div class="text-xs font-bold text-emerald-400 mb-1">最高價值單品</div>
+                        <div id="stat-peak-value" class="text-lg font-black text-emerald-600">無</div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <div id="add-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-900/60 backdrop-blur-xl p-6">
+        <div class="bg-white rounded-[3rem] w-full max-w-xl p-10">
+            <h3 id="modal-title" class="text-2xl font-black mb-8">新增典藏</h3>
+            <form id="add-form" class="space-y-6">
+                <input name="name" required placeholder="藏品名稱" class="w-full p-4 bg-slate-50 rounded-2xl outline-none font-bold border">
+                <div class="grid grid-cols-2 gap-4">
+                    <input type="number" name="marketValue" placeholder="預估市價" class="p-4 bg-slate-50 rounded-2xl font-black text-indigo-600 border">
+                    <select name="priority" class="p-4 bg-slate-50 rounded-2xl font-bold border">
+                        <option value="高">極其重要 (S)</option><option value="中" selected>常規收藏 (A)</option><option value="低">輕量紀錄 (B)</option>
+                    </select>
+                </div>
+                <input name="tags" placeholder="標籤 (以逗號分隔，例如：電玩, 限量, 精裝)" class="w-full p-4 bg-slate-50 rounded-2xl border">
+                <input name="image" placeholder="圖片網址 (URL)" class="w-full p-4 bg-slate-50 rounded-2xl border">
+                <div class="flex gap-4 pt-4">
+                    <button type="button" onclick="closeAddModal()" class="flex-1 py-4 font-bold text-slate-400">取消</button>
+                    <button type="submit" id="submit-btn" class="flex-[2] py-4 bg-slate-900 text-white rounded-2xl font-bold flex items-center justify-center gap-2"><i data-lucide="check" class="w-5 h-5"></i>確認儲存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="convert-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-900/40 backdrop-blur-md">
+        <div class="bg-white rounded-[3rem] p-10 text-center max-w-sm w-full">
+            <div class="p-4 bg-emerald-100 rounded-full inline-flex mb-6"><i data-lucide="shopping-cart" class="text-emerald-600 w-8 h-8"></i></div>
+            <h3 class="text-2xl font-black mb-4">入手金額</h3>
+            <p class="text-slate-400 text-sm mb-6">將願望清單轉為正式入庫典藏</p>
+            <input type="number" id="input-final-price" class="w-full p-6 text-4xl font-black text-emerald-600 bg-slate-50 rounded-3xl mb-8 text-center outline-none border focus:border-emerald-600">
+            <div class="flex gap-4">
+                <button onclick="closeConvertModal()" class="flex-1 font-bold text-slate-400">返回</button>
+                <button onclick="processConversion()" class="flex-[2] py-4 bg-emerald-600 text-white rounded-2xl font-bold">確認入庫</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="notification" class="fixed bottom-10 left-1/2 -translate-x-1/2 z-[100] transition-all duration-500 translate-y-20 opacity-0 pointer-events-none">
+        <div class="bg-slate-900 text-white px-10 py-5 rounded-full font-bold flex items-center gap-3 shadow-2xl">
+            <i data-lucide="bell" class="w-5 h-5 text-indigo-400"></i><span id="notification-text"></span>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signInAnonymously, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, where, deleteDoc, doc, updateDoc, serverTimestamp, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        
+        const firebaseConfig = {
+            apiKey: "AIzaSyC5Eb_4d44xMFhulgtCKaueOG-QRFApVs0",
+            authDomain: "collection-4bdf0.firebaseapp.com",
+            projectId: "collection-4bdf0",
+            storageBucket: "collection-4bdf0.firebasestorage.app",
+            messagingSenderId: "52325785395",
+            appId: "1:52325785395:web:29e74ef01ca400ad08e846"
+        };
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const provider = new GoogleAuthProvider();
+        
+        let currentUser = null;
+        let collections = [];
+        let valueChart = null;
+        let state = { filter: 'all', tagFilters: new Set(), searchQuery: '', addMode: '現有收藏', convertingId: null, currentPage: 'inventory', displayMode: 'grid' };
+        let editId = null;
+
+        window.switchPage = (pageId) => {
+            if (state.currentPage === pageId) return;
+            const invPage = document.getElementById('page-inventory');
+            const anaPage = document.getElementById('page-analysis');
+            const displayToggle = document.getElementById('display-toggle');
+            
+            const activePage = state.currentPage === 'inventory' ? invPage : anaPage;
+            activePage.style.opacity = '0';
+            activePage.style.transform = 'translateY(-20px)';
+
+            setTimeout(() => {
+                state.currentPage = pageId;
+                invPage.classList.toggle('view-hidden', pageId !== 'inventory');
+                anaPage.classList.toggle('view-hidden', pageId !== 'analysis');
+                displayToggle.classList.toggle('hidden', pageId !== 'inventory');
+                const newPage = pageId === 'inventory' ? invPage : anaPage;
+                void newPage.offsetWidth;
+                newPage.style.opacity = '1';
+                newPage.style.transform = 'translateY(0)';
+                document.getElementById('nav-inventory').className = pageId === 'inventory' ? "px-8 py-3 rounded-[1.5rem] text-sm font-black bg-slate-900 text-white shadow-xl flex items-center gap-2" : "px-8 py-3 rounded-[1.5rem] text-sm font-black text-slate-400 flex items-center gap-2";
+                document.getElementById('nav-analysis').className = pageId === 'analysis' ? "px-8 py-3 rounded-[1.5rem] text-sm font-black bg-slate-900 text-white shadow-xl flex items-center gap-2" : "px-8 py-3 rounded-[1.5rem] text-sm font-black text-slate-400 flex items-center gap-2";
+                if(pageId === 'analysis') updateChart();
+                lucide.createIcons();
+            }, 300); 
+        };
+
+        window.switchView = (mode) => {
+            state.displayMode = mode;
+            document.getElementById('view-grid').className = mode === 'grid' ? "p-3 rounded-[1.2rem] bg-indigo-600 text-white shadow-lg" : "p-3 rounded-[1.2rem] text-slate-400 hover:bg-white";
+            document.getElementById('view-list').className = mode === 'list' ? "p-3 rounded-[1.2rem] bg-indigo-600 text-white shadow-lg" : "p-3 rounded-[1.2rem] text-slate-400 hover:bg-white";
+            render();
+        };
+
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                currentUser = user;
+                document.getElementById('auth-overlay').classList.add('hidden');
+                document.getElementById('user-name').innerText = user.isAnonymous ? "訪客收藏家" : (user.displayName || "我的庫存");
+                document.getElementById('user-photo').src = user.photoURL || `https://api.dicebear.com/7.x/initials/svg?seed=${user.uid}`;
+                document.getElementById('user-info').classList.remove('hidden');
+                await seedInitialData();
+                subscribeData();
+            }
+        });
+
+        async function seedInitialData() {
+            const q = query(collection(db, "user_collections"), where("uid", "==", currentUser.uid));
+            const snapshot = await getDocs(q);
+            if (snapshot.empty) {
+                const dummyData = [
+                    { name: "索尼 PS5 Pro 限定版", marketValue: 24800, tags: "電玩, 限量, 硬體", priority: "高", status: "現有收藏", image: "https://images.unsplash.com/photo-1606144042614-b2417e99c4e3?w=400" },
+                    { name: "Leica M11 相機", marketValue: 285000, tags: "攝影, 奢侈品", priority: "高", status: "現有收藏", image: "https://images.unsplash.com/photo-1510127034890-ba27508e9f1c?w=400" },
+                    { name: "勞力士 Submariner", marketValue: 380000, tags: "奢侈品, 限量", priority: "高", status: "願望清單", image: "https://images.unsplash.com/photo-1523170335258-f5ed11844a49?w=400" }
+                ];
+                for (const item of dummyData) {
+                    await addDoc(collection(db, "user_collections"), { ...item, uid: currentUser.uid, createdAt: serverTimestamp() });
+                }
+            }
+        }
+
+        function subscribeData() {
+            const q = query(collection(db, "user_collections"), where("uid", "==", currentUser.uid));
+            onSnapshot(q, (snapshot) => {
+                collections = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                render();
+            });
+        }
+
+        window.handleSearch = () => { state.searchQuery = document.getElementById('search-input').value.toLowerCase(); render(); };
+
+        window.filterStatus = (s) => {
+            state.filter = s;
+            ['all', 'owned', 'wish'].forEach(id => {
+                const b = document.getElementById(`filter-${id}`);
+                const isActive = (id === 'all' && s === 'all') || (id === 'owned' && s === '現有收藏') || (id === 'wish' && s === '願望清單');
+                b.className = isActive ? "px-6 py-2 rounded-[1.2rem] text-xs font-black bg-white shadow-sm text-indigo-600" : "px-6 py-2 rounded-[1.2rem] text-xs font-black text-slate-400";
+            });
+            render();
+        };
+
+        function render() {
+            const grid = document.getElementById('collection-grid');
+            const empty = document.getElementById('empty-state');
+            grid.innerHTML = '';
+            
+            grid.className = state.displayMode === 'grid' ?
+                "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 p-8" : 
+                "flex flex-col gap-0 px-8 py-6 max-w-5xl mx-auto";
+
+            let filtered = collections.filter(i => {
+                const sMatch = state.filter === 'all' || i.status === state.filter;
+                const qMatch = i.name.toLowerCase().includes(state.searchQuery);
+                let tMatch = state.tagFilters.size === 0 || Array.from(state.tagFilters).every(fTag => (i.tags || "").split(',').map(t => t.trim()).includes(fTag));
+                return sMatch && qMatch && tMatch;
+            });
+
+            if (filtered.length === 0) empty.classList.remove('hidden');
+            else {
+                empty.classList.add('hidden');
+                filtered.forEach(item => {
+                    const card = document.createElement('div');
+                    const tagsHTML = (item.tags || "").split(',').filter(t => t.trim()).map(t => `<span class="tag-pill bg-slate-50 text-slate-400 border-slate-100">#${t.trim()}</span>`).join('');
+                    
+                    if (state.displayMode === 'grid') {
+                        card.className = "card-hover glass rounded-[2rem] overflow-hidden flex flex-col group";
+                        card.innerHTML = `
+                            <div class="h-48 bg-slate-100 overflow-hidden relative">
+                                ${item.image ? `<img src="${item.image}" class="w-full h-full object-cover">` : `<div class="w-full h-full flex items-center justify-center opacity-10"><i data-lucide="image"></i></div>`}
+                                <div class="absolute top-4 left-4 px-2 py-1 bg-white/90 rounded-lg text-[9px] font-black">${item.status}</div>
+                                <div class="absolute top-4 right-4 p-2 bg-black/20 rounded-full backdrop-blur-md text-white"><i data-lucide="${item.priority === '高' ? 'star' : (item.priority === '低' ? 'clock' : 'check')}" class="w-3 h-3"></i></div>
+                            </div>
+                            <div class="p-6 flex-1 flex flex-col">
+                                <h3 class="font-black text-slate-800 text-sm mb-2 truncate">${item.name}</h3>
+                                <div class="flex flex-wrap gap-1 mb-4">${tagsHTML}</div>
+                                <div class="mt-auto pt-4 border-t flex items-end">
+                                    <p class="ml-auto text-lg font-black text-slate-900">$${(item.marketValue || 0).toLocaleString()}</p>
+                                    <div class="flex gap-2 ml-4">
+                                        ${item.status === '願望清單' ? `<button onclick="openConvertModal('${item.id}')" class="p-2 text-emerald-500 hover:bg-emerald-50 rounded-lg transition-colors"><i data-lucide="shopping-bag" class="w-4 h-4"></i></button>` : ''}
+                                        <button onclick="openEditModal('${item.id}')" class="p-2 text-slate-300 hover:text-indigo-500"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
+                                        <button onclick="deleteItem('${item.id}')" class="p-2 text-slate-300 hover:text-rose-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                                    </div>
+                                </div>
+                            </div>`;
+                    } else {
+                        const firstTag = (item.tags || "").split(',')[0].trim();
+                        card.className = "list-mode-item group";
+                        card.innerHTML = `
+                            <div class="flex items-center gap-6 flex-1 min-w-0">
+                                <div class="w-16 h-16 rounded-2xl overflow-hidden shrink-0 shadow-inner bg-slate-50 border border-slate-100">
+                                    ${item.image ? `<img src="${item.image}" class="w-full h-full object-cover">` : `<div class="w-full h-full flex items-center justify-center opacity-10"><i data-lucide="image" class="w-5 h-5"></i></div>`}
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-2">
+                                        <h3 class="font-bold text-slate-800 text-lg leading-tight truncate">${item.name}</h3>
+                                        <span class="px-2 py-0.5 bg-slate-100 text-slate-400 text-[10px] font-bold rounded-md uppercase tracking-tighter">
+                                            ${item.status === '願望清單' ? 'Wish' : 'Owned'}
+                                        </span>
+                                    </div>
+                                    <p class="text-xs font-bold text-slate-300 mt-1 uppercase tracking-tight">${firstTag || '一般收藏'}</p>
+                                </div>
+                            </div>
+
+                            <div class="ml-auto px-8 text-right shrink-0">
+                                <div class="text-[10px] font-bold text-slate-300 uppercase tracking-widest mb-0.5">Market Value</div>
+                                <div class="text-2xl font-black text-slate-900 tracking-tight">
+                                    $${(item.marketValue || 0).toLocaleString()}
+                                </div>
+                            </div>
+
+                            <div class="flex gap-2 shrink-0 border-l pl-8 border-slate-100">
+                                ${item.status === '願望清單' ? `
+                                    <button onclick="openConvertModal('${item.id}')" class="p-3 bg-emerald-50 text-emerald-600 rounded-xl hover:bg-emerald-600 hover:text-white transition-all shadow-sm">
+                                        <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+                                    </button>` : ''}
+                                <button onclick="openEditModal('${item.id}')" class="p-3 bg-slate-50 text-slate-400 hover:text-indigo-600 hover:bg-white hover:shadow-md rounded-xl transition-all">
+                                    <i data-lucide="edit-3" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="deleteItem('${item.id}')" class="p-3 bg-slate-50 text-slate-400 hover:text-rose-500 hover:bg-white hover:shadow-md rounded-xl transition-all">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>`;
+                    }
+                    grid.appendChild(card);
+                });
+            }
+            updateStats();
+            renderTags();
+            lucide.createIcons();
+        }
+
+        function updateStats() {
+            const owned = collections.filter(i => i.status === '現有收藏');
+            const wish = collections.filter(i => i.status === '願望清單');
+            const total = owned.reduce((s, i) => s + (Number(i.marketValue) || 0), 0);
+            const wishTotal = wish.reduce((s, i) => s + (Number(i.marketValue) || 0), 0);
+            const maxItem = owned.length > 0 ? owned.reduce((prev, current) => (prev.marketValue > current.marketValue) ? prev : current) : null;
+            document.getElementById('stat-count').innerText = owned.length;
+            document.getElementById('stat-wish-count').innerText = wish.length;
+            document.getElementById('stat-value').innerText = `$${total.toLocaleString()}`;
+            document.getElementById('stat-avg-value').innerText = `$${owned.length ? Math.round(total / owned.length).toLocaleString() : 0}`;
+            document.getElementById('stat-wish-value').innerText = `$${wishTotal.toLocaleString()}`;
+            document.getElementById('stat-peak-value').innerText = maxItem ? maxItem.name : "無";
+        }
+
+        function renderTags() {
+            const container = document.getElementById('tag-filter-container');
+            const tags = new Set();
+            collections.forEach(i => (i.tags || "").split(',').forEach(t => { if(t.trim()) tags.add(t.trim()) }));
+            let html = `<button onclick="clearTags()" class="tag-pill ${state.tagFilters.size === 0 ? 'bg-slate-900 text-white' : 'bg-white text-slate-400'}">所有標籤</button>`;
+            Array.from(tags).sort().forEach(tag => {
+                const isActive = state.tagFilters.has(tag);
+                html += `<button onclick="toggleTag('${tag}')" class="tag-pill ${isActive ? 'bg-indigo-600 text-white shadow-md border-indigo-600' : 'bg-white text-slate-400 border-slate-100'}">#${tag}</button>`;
+            });
+            container.innerHTML = html;
+        }
+
+        window.toggleTag = (t) => { if (state.tagFilters.has(t)) state.tagFilters.delete(t); else state.tagFilters.add(t); render(); };
+        window.clearTags = () => { state.tagFilters.clear(); render(); };
+
+        function updateChart() {
+            const ctx = document.getElementById('valueChart').getContext('2d');
+            const owned = collections.filter(i => i.status === '現有收藏');
+            const dataMap = {};
+            owned.forEach(i => {
+                const label = i.tags ? i.tags.split(',')[0].trim() : '未分類';
+                dataMap[label] = (dataMap[label] || 0) + Number(i.marketValue);
+            });
+            if (valueChart) valueChart.destroy();
+            valueChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(dataMap).map(l => `#${l}`),
+                    datasets: [{ data: Object.values(dataMap), backgroundColor: ['#6366f1', '#f43f5e', '#fbbf24', '#10b981', '#a855f7'], borderWidth: 4 }]
+                },
+                options: { maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { font: { family: 'Noto Sans TC', weight: 'bold' } } } }, cutout: '70%', animation: { animateRotate: true, duration: 1000 } }
+            });
+        }
+
+        window.openAddModal = (mode) => { editId = null; state.addMode = mode; document.getElementById('add-modal').classList.remove('hidden'); lucide.createIcons(); };
+        window.closeAddModal = () => document.getElementById('add-modal').classList.add('hidden');
+        window.openEditModal = (id) => {
+            const item = collections.find(i => i.id === id);
+            editId = id;
+            const f = document.getElementById('add-form');
+            f.name.value = item.name; f.marketValue.value = item.marketValue; f.tags.value = item.tags || "";
+            f.image.value = item.image || ""; f.priority.value = item.priority || "中";
+            document.getElementById('add-modal').classList.remove('hidden'); lucide.createIcons();
+        };
+
+        document.getElementById('add-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const fd = new FormData(e.target);
+            const data = { name: fd.get('name'), marketValue: Number(fd.get('marketValue')), tags: fd.get('tags'), priority: fd.get('priority'), image: fd.get('image') };
+            if (editId) await updateDoc(doc(db, "user_collections", editId), data);
+            else await addDoc(collection(db, "user_collections"), { ...data, uid: currentUser.uid, status: state.addMode, createdAt: serverTimestamp() });
+            closeAddModal(); showNotification("藏品資料已更新");
+        };
+
+        window.deleteItem = async (id) => { if (confirm("確定要將此項收藏移除嗎？")) { await deleteDoc(doc(db, "user_collections", id)); showNotification("已成功移除"); } };
+        window.openConvertModal = (id) => { state.convertingId = id; document.getElementById('convert-modal').classList.remove('hidden'); lucide.createIcons(); };
+        window.closeConvertModal = () => document.getElementById('convert-modal').classList.add('hidden');
+        window.processConversion = async () => {
+            const p = Number(document.getElementById('input-final-price').value);
+            await updateDoc(doc(db, "user_collections", state.convertingId), { status: '現有收藏', marketValue: p });
+            closeConvertModal(); showNotification("恭喜入手新收藏！");
+        };
+
+        function showNotification(text) {
+            const n = document.getElementById('notification');
+            document.getElementById('notification-text').innerText = text;
+            n.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => n.classList.add('translate-y-20', 'opacity-0'), 3000);
+            lucide.createIcons();
+        }
+
+        document.getElementById('logout-btn').onclick = () => signOut(auth).then(() => location.reload());
+        document.getElementById('google-login-btn').onclick = () => signInWithPopup(auth, provider);
+        document.getElementById('anon-login-btn').onclick = () => signInAnonymously(auth);
+        lucide.createIcons();
+    </script>
+</body>
+</html>
